@@ -155,7 +155,8 @@ use 6443 on both sides, matching the Ansible-fetched `~/.kube/k3s-kubeconfig` an
 one tunnel serves the admin kubeconfig and every agent grant at once.
 
 `grant-k3s-agent.sh` creates the namespace, ServiceAccount, RoleBinding and a short-lived token
-(default 2 h), then writes a kubeconfig under `~/.local/state/k3s-agent-grants/`. Read-only binds
+(default 2 h; the API rejects anything under 10 m), then writes a kubeconfig under
+`~/.local/state/k3s-agent-grants/`. Read-only binds
 the namespace-scoped `view` ClusterRole; `--write` adds a Role with explicit resources. Grants are
 labelled `app.kubernetes.io/managed-by=k3s-agent-grant`, so `grant-k3s-agent.sh revoke --all
 [--purge]` removes every one, including grants you no longer remember.

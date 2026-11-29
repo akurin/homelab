@@ -29,7 +29,7 @@
 #
 # Grant options:
 #   -n, --namespace NS   namespace to grant access to (default: agent-<name>)
-#   -d, --duration D     token lifetime (default: 2h)
+#   -d, --duration D     token lifetime (default: 2h, minimum: 10m)
 #       --write          allow writes (default: read-only)
 #       --readonly       explicit read-only (the default)
 #       --port PORT      local end of the SSH tunnel (default: 6443)
@@ -79,7 +79,7 @@ Temporary, scoped k3s API access for a local AI agent.
 
 Grant options:
   -n, --namespace NS   namespace to grant access to (default: agent-<name>)
-  -d, --duration D     token lifetime (default: 2h)
+  -d, --duration D     token lifetime (default: 2h, minimum: 10m)
       --write          allow writes (default: read-only)
       --readonly       explicit read-only (the default)
       --port PORT      local end of the SSH tunnel (default: 6443)
@@ -103,6 +103,30 @@ EOF
 valid_label() {
 	local v=$1
 	[[ $v =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] && ((${#v} <= 63))
+}
+
+# Seconds in a Go-style duration ("30m", "2h", "1h30m"); returns 1 if it does
+# not parse. Fractional parts are truncated, which only makes the 10m floor
+# check stricter, never looser.
+duration_seconds() {
+	local d=$1 total=0 num unit
+	[[ -n $d ]] || return 1
+	while [[ -n $d ]]; do
+		if [[ $d =~ ^([0-9]+)(\.[0-9]+)?(ns|us|µs|ms|s|m|h)(.*)$ ]]; then
+			num=$((10#${BASH_REMATCH[1]}))
+			unit=${BASH_REMATCH[3]}
+			d=${BASH_REMATCH[4]}
+			case $unit in
+			h) total=$((total + num * 3600)) ;;
+			m) total=$((total + num * 60)) ;;
+			s) total=$((total + num)) ;;
+			*) : ;;
+			esac
+		else
+			return 1
+		fi
+	done
+	printf '%s' "$total"
 }
 
 require_kubectl() {
@@ -228,6 +252,18 @@ fi
 
 if [[ $ACTION == grant && $PURGE -eq 1 ]]; then
 	die "--purge only applies to revoke"
+fi
+
+# Reject an unusable token lifetime before touching the cluster: the API server
+# refuses expirations under 10 minutes, and otherwise leaves a half-made grant
+# behind (namespace and ServiceAccount, no kubeconfig).
+if [[ $ACTION == grant ]]; then
+	if seconds=$(duration_seconds "$DURATION"); then
+		((seconds >= 600)) ||
+			die "duration '$DURATION' is below the Kubernetes minimum of 10m"
+	else
+		die "invalid duration '$DURATION' (examples: 30m, 2h, 1h30m)"
+	fi
 fi
 
 if [[ -z $OUT ]]; then
@@ -452,7 +488,9 @@ subjects:
 EOF
 	fi
 
-	token=$(kubectl -n "$NS" create token "$NAME" --duration "$DURATION")
+	if ! token=$(kubectl -n "$NS" create token "$NAME" --duration "$DURATION"); then
+		die "could not mint a token; the grant objects are left in $NS (run: $SELF revoke $NAME --namespace $NS)"
+	fi
 
 	if [[ -n $CA_FILE ]]; then
 		[[ -r $CA_FILE ]] || die "CA file not readable: $CA_FILE"
