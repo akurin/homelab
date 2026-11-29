@@ -138,6 +138,32 @@ kubeconfig, which points at `https://127.0.0.1:6443`, so any other local port fa
 refused" even though the tunnel is up. In GitHub Actions, open the tunnel and run the command that
 uses it in the **same step**; a backgrounded `ssh -N` from one step is not reliably alive in the next.
 
+## Agent access
+
+Local AI agents reach the API through the same loopback path, but the authorization is a
+Kubernetes ServiceAccount rather than a kubeconfig on disk:
+
+```
+agent kubeconfig (ServiceAccount token) -> https://127.0.0.1:6443
+                                           ^
+     ssh -N -L 6443:127.0.0.1:6443 root@<server>   (your own session; carries no identity)
+```
+
+**The API is always at 6443; the left-hand port is local.** In `-L local:host:port` the right-hand
+`6443` is where k3s listens, and the left-hand port must match the kubeconfig's `server:` field. We
+use 6443 on both sides, matching the Ansible-fetched `~/.kube/k3s-kubeconfig` and the CI tunnel, so
+one tunnel serves the admin kubeconfig and every agent grant at once.
+
+`grant-k3s-agent.sh` creates the namespace, ServiceAccount, RoleBinding and a short-lived token
+(default 2 h), then writes a kubeconfig under `~/.local/state/k3s-agent-grants/`. Read-only binds
+the namespace-scoped `view` ClusterRole; `--write` adds a Role with explicit resources. Grants are
+labelled `app.kubernetes.io/managed-by=k3s-agent-grant`, so `grant-k3s-agent.sh revoke --all
+[--purge]` removes every one, including grants you no longer remember.
+
+`~/.kube/k3s-kubeconfig` is re-fetched from `/etc/rancher/k3s/k3s.yaml` on every `k3s_server`
+deploy, so any local edit of its `server:` line is temporary. Keep it at 6443 and match the tunnel
+to it.
+
 ## Key configuration
 
 - Node addresses live in `ansible/inventory/host_vars/`; `ansible/inventory/group_vars/k3s_cluster.yml` holds the overlay
