@@ -154,6 +154,22 @@ For each user × host, Ansible writes JSON under `~/vpn/<user>/`:
 LB configs use `burstObservatory` (3 samples/minute) and `fallbackTag` to switch to the CDN outbound
 when `proxy_direct` is dead.
 
+## Caddy reverse proxy notes
+
+Caddy adds `X-Forwarded-For` to every XHTTP request it proxies to Xray. Xray trusts it only
+when the configured marker header is present: the server config sets
+`streamSettings.sockopt.trustedXForwardedFor` to `X-Caddy-Proxy`, and Caddy injects that
+header. This keeps the real client IP in Xray's logs instead of `127.0.0.1` and avoids the
+per-request `trustedXForwardedFor is not configured` warning added in Xray 26.6.22.
+
+`trustedXForwardedFor` lists header names, not proxy IP ranges. Putting an IP or CIDR there
+makes Xray log `ignored potentially forged "X-Forwarded-For"` for every request.
+
+Caddy's `aborting with incomplete response` / `reading: context canceled` messages on
+`/media/chunks/*` are expected: the XHTTP packet-up client cancels the long-lived downlink
+`GET` when it has nothing left to receive, and Caddy reports the cancelled upstream stream.
+They do not indicate a failed tunnel.
+
 ## Home client on x13
 
 x13 runs an Xray client only for workloads that need split egress:
@@ -335,7 +351,7 @@ the VPS IP invites abuse complaints. Clients send detectable BitTorrent `direct`
 | `xray_client` | | Generated-client options (`dns_query_strategy`, `target_strategy`) |
 | `xray_routing_rules` | | Raw server rules, after built-ins and before reverse/chain rules |
 | `xray_additional_routing_rules` | | Host-specific rules appended to common/group rules |
-| `xray_geodata_release` | | runetfreedom geo data release path (default: latest) |
+| `xray_geodata_base_url` | | Geo data base URL (default: runetfreedom `release` branch; pin with a raw commit SHA) |
 
 ## Inventory groups
 

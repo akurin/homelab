@@ -22,6 +22,9 @@
 
         header_up Host {http.request.host}
         header_up X-Forwarded-Proto https
+        # Presence marker for Xray's sockopt.trustedXForwardedFor. header_up
+        # overwrites any client-supplied value.
+        header_up X-Caddy-Proxy "1"
 
         # Prevent caching of proxied responses
         header_down Cache-Control "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0"

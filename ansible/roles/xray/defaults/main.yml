@@ -14,7 +14,9 @@ xray_client: {}
 xray_routing_rules: []
 # Host-specific rules appended after group/common xray_routing_rules.
 xray_additional_routing_rules: []
-# runetfreedom/russia-v2ray-rules-dat release (geoip.dat + geosite.dat, incl. geoip:ru
-# and geosite:ru-available-only-inside); set to e.g. "download/202610121114" to pin
-xray_geodata_release: latest/download
-xray_geodata_base_url: "https://github.com/runetfreedom/russia-v2ray-rules-dat/releases/{{ xray_geodata_release }}"
+# runetfreedom/russia-v2ray-rules-dat (geoip.dat + geosite.dat, incl. geoip:ru
+# and geosite:ru-available-only-inside). The "release" branch is updated every
+# 6 hours and avoids GitHub release-asset redirects, whose signed URLs
+# intermittently return "618 jwt:expired". Pin by overriding the base URL with
+# a raw commit SHA.
+xray_geodata_base_url: "https://raw.githubusercontent.com/runetfreedom/russia-v2ray-rules-dat/release"

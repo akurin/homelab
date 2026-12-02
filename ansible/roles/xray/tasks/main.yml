@@ -39,7 +39,7 @@
   loop:
     - geoip.dat
     - geosite.dat
-  # geosite.dat is ~74 MB; fetch it only where routing rules reference geosite
+  # geosite.dat is ~12 MB; fetch it only where routing rules reference geosite
   when: >-
     item != 'geosite.dat'
     or 'geosite:' in (
@@ -48,6 +48,10 @@
         + (xray_additional_routing_rules | default([]))
       ) | to_json
     )
+  register: xray_geodata_download
+  until: xray_geodata_download is succeeded
+  retries: 5
+  delay: 5
   notify: Restart Xray
 
 - name: Prepare Xray outbounds

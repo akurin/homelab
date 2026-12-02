@@ -108,7 +108,12 @@
         "xhttpSettings": {{ {
           "mode": "packet-up",
           "path": xray_xhttp_path
-        } | combine(xray_xhttp_extra_settings | default({})) | to_json }}
+        } | combine(xray_xhttp_extra_settings | default({})) | to_json }},
+        {# Caddy injects this marker; it makes Xray trust X-Forwarded-For so
+           logs show the real client IP instead of 127.0.0.1. #}
+        "sockopt": {
+          "trustedXForwardedFor": ["X-Caddy-Proxy"]
+        }
       },
       "sniffing": {
         "destOverride": [
