@@ -1,5 +1,5 @@
 ---
-xray_version: v26.6.27
+xray_version: v26.11.9
 xray_xhttp_extra_settings: { }
 next_address_xray_xhttp_extra_settings: { }
 # Ordered server outbounds. Supported types: direct, block, warp, protonvpn
